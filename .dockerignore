@@ -12,3 +12,4 @@ test-results
 *.log
 Dockerfile
 docker-compose.yml
+.models
