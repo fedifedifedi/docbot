@@ -16,6 +16,11 @@ export type Sentence = {
   position: number;
   /** Heading of the excerpt's section, used as context when scoring. */
   heading: string | null;
+  /**
+   * Question/answer block inside its excerpt: each question of a FAQ starts a new one, so an
+   * answer never mixes in the end of the previous answer. Always 0 in a text without questions.
+   */
+  block: number;
   text: string;
 };
 
@@ -23,17 +28,44 @@ export type ScoredSentence = Sentence & { similarity: number };
 
 export const DEFAULT_MAX_SENTENCES = 2;
 
+/** A line that starts a new item even without a blank line before it: list item, table row. */
+const BLOCK_START = /^\s*([-*+•|]|\d+[.)])\s/;
+
+/**
+ * Joins the lines that only wrap a sentence (PDF text breaks lines mid-sentence): a line break
+ * stays a break before a blank line or a list item / table row. A word cut by a hyphen at the
+ * end of a line (« supra-\naortiques ») is joined without a space.
+ */
+export function unwrapLines(text: string): string {
+  return text.split("\n").reduce((joined, line, i) => {
+    if (i === 0) return line;
+    if (!line.trim() || !joined.trim() || joined.endsWith("\n") || BLOCK_START.test(line)) return `${joined}\n${line}`;
+    const previous = joined.trimEnd();
+    return previous.endsWith("-") ? previous + line.trimStart() : `${previous} ${line.trimStart()}`;
+  }, "");
+}
+
 /** Sentences of an excerpt; Markdown headings are kept apart, as context for the scoring. */
 export function splitIntoSentences(ref: number, content: string): Sentence[] {
   const heading = content.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim() ?? null;
-  return content
+  const body = content
     .split("\n")
-    .filter((line) => !/^#{1,6}\s/.test(line))
-    .join("\n")
+    .map((line) => (/^#{1,6}\s/.test(line) ? "" : line))
+    .join("\n");
+  let block = 0;
+  return unwrapLines(body)
     .split(/(?<=[.!?])\s+|\n+/)
     .map((text) => text.trim())
     .filter(Boolean)
-    .map((text, position) => ({ ref, position, heading, text }));
+    .map((text, position) => {
+      if (position > 0 && isQuestion({ text })) block++;
+      return { ref, position, heading, block, text };
+    });
+}
+
+/** A question in the documentation (FAQ, « Question 4 : … ? ») is never an answer to quote. */
+export function isQuestion(sentence: Pick<Sentence, "text">): boolean {
+  return sentence.text.endsWith("?");
 }
 
 /** Text that gets embedded for a sentence: its section heading gives the missing context. */
@@ -42,14 +74,15 @@ export function sentenceForScoring(sentence: Sentence): string {
 }
 
 /**
- * Keeps the sentences at or above `minSimilarity`, best first, at most `max`. Pure: the
- * similarities are already computed.
+ * Keeps the sentences at or above `minSimilarity`, best first, at most `max`, all from the
+ * question/answer block of the best one. Pure: the similarities are already computed.
  */
 export function selectSentences(scored: ScoredSentence[], minSimilarity: number, max: number): ScoredSentence[] {
-  return scored
+  const ranked = scored
     .filter((sentence) => sentence.similarity >= minSimilarity)
-    .sort((a, b) => b.similarity - a.similarity || a.ref - b.ref || a.position - b.position)
-    .slice(0, max);
+    .sort((a, b) => b.similarity - a.similarity || a.ref - b.ref || a.position - b.position);
+  const [best] = ranked;
+  return ranked.filter((sentence) => sentence.ref === best.ref && sentence.block === best.block).slice(0, max);
 }
 
 /**
@@ -79,7 +112,9 @@ export async function scoreSentences(
   excerpts: GenerateAnswerInput["excerpts"],
   { embedder, abbreviations }: Pick<ExtractiveOptions, "embedder" | "abbreviations">,
 ): Promise<ScoredSentence[]> {
-  const sentences = excerpts.flatMap((excerpt) => splitIntoSentences(excerpt.ref, excerpt.content));
+  const sentences = excerpts
+    .flatMap((excerpt) => splitIntoSentences(excerpt.ref, excerpt.content))
+    .filter((sentence) => !isQuestion(sentence));
   if (sentences.length === 0) return [];
   const [query, vectors] = await Promise.all([
     embedder.embedQuery(abbreviations ? expandAbbreviations(question) : question),
