@@ -41,6 +41,8 @@ L'application est disponible sur http://localhost:3000. Au démarrage, le conten
 
 Aucune clé API n'est nécessaire : par défaut le chatbot utilise le provider `mock`.
 
+> **Limite de l'image Docker** : elle sert les modes par défaut (`SEARCH_MODE=fulltext`, `LLM_PROVIDER=mock` ou `anthropic`). La recherche hybride et le provider `extractive` n'y sont pas pris en charge : l'image est basée sur Alpine (musl), pour laquelle le runtime ONNX de Transformers.js n'a pas de binaire, et les fichiers du modèle (`.models/`) ne sont pas copiés dans l'image. Ces deux modes s'utilisent en développement local.
+
 ### Développement local
 
 Prérequis : Node.js ≥ 24, et PostgreSQL 17 **avec l'extension [pgvector](https://github.com/pgvector/pgvector)** — soit via Docker (`docker compose up -d db` utilise l'image `pgvector/pgvector:pg17`), soit sur un PostgreSQL installé sur la machine (pgvector compilé et installé, voir la documentation de pgvector).
