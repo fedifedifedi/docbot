@@ -2,13 +2,10 @@
 
 Assistant RAG pour PME : un administrateur alimente une base documentaire, un chatbot public répond **uniquement** à partir de ces documents et cite ses sources. S'il ne trouve pas l'information, il le dit au lieu d'inventer.
 
-## Accès en ligne
+## Essayer DocBot
 
-| | Lien |
-|---|---|
-| 💬 **Chatbot (public)** | **[https://docbot-production-e721.up.railway.app](https://docbot-production-e721.up.railway.app)** |
-| 🔐 Espace admin (documents, historique) | [https://docbot-production-e721.up.railway.app/admin](https://docbot-production-e721.up.railway.app/admin) |
-| ❤️ État du service | [https://docbot-production-e721.up.railway.app/api/health](https://docbot-production-e721.up.railway.app/api/health) |
+La démo publique hébergée sur Railway n'est plus en ligne. L'application se lance en local en une commande, sans clé API
+(voir [Démarrage rapide](#démarrage-rapide)) : chatbot sur http://localhost:3000, espace admin sur http://localhost:3000/admin.
 
 Le chatbot répond à partir des documents ajoutés dans l'espace admin : sans document, il indique qu'il ne trouve pas l'information.
 

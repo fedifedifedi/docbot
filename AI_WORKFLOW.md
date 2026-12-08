@@ -235,3 +235,14 @@ Ce projet est développé avec **Claude Code** (modèle Claude Opus 5.5) comme a
 - Parcours réel sur localhost : PDF « politique de retour » ajouté dans l'admin, puis « Sous combien de jours puis-je retourner un article ? » sur le chat → réponse sourcée.
 - Fausse alerte écartée : accents cassés lors de la première démo, dus au script de démo (relu en Windows-1252 par Windows PowerShell), pas à l'application.
 - lint, typecheck, unitaires (115) et build passent ; e2e 4/4 en local.
+
+### PR 11 — `docs/demo-offline` : démo Railway hors ligne
+
+**Constat** : `https://docbot-production-e721.up.railway.app` renvoie 404 (vérifié le 2026-12-08), alors que le README et le site du dépôt GitHub y renvoyaient.
+
+**IA**
+- README : la section « Accès en ligne » (trois liens morts) devient « Essayer DocBot » : démo publique indiquée hors ligne, renvoi vers le démarrage rapide en local, sans clé API.
+- Site du dépôt GitHub vidé (`gh repo edit --homepage ""`).
+- Aucun code modifié : documentation seule, la CI suffit.
+
+**Demande humaine** : « régler » le lien mort. Retirer le lien plutôt que redéployer est un choix de l'IA, faute d'accès au compte Railway ; un redéploiement reste possible, il suffira alors de remettre les liens.
