@@ -55,6 +55,11 @@ describe("parseLabel", () => {
     expect(parseLabel("Délai 48 heures.")).toBeNull();
     expect(parseLabel("Procédé selon la revendication 1.")).toBeNull();
   });
+
+  it("needs a capital: « type 2. » at the start of a line ends a wrapped sentence", () => {
+    expect(parseLabel("type 2.")).toBeNull();
+    expect(parseLabel("Type 2.")).toMatchObject({ label: "Type 2" });
+  });
 });
 
 describe("sectionLength", () => {
@@ -72,6 +77,10 @@ describe("sectionLength", () => {
   it("finds a label after a sentence or a page header, whatever its case and accents", () => {
     expect(sectionLength("…connectée.\nPage 6\nREVENDICATION 9. Procédé selon…", { word: "revendication", number: 9 })).toBeGreaterThan(0);
     expect(sectionLength("Fin. Étape 2 : chauffer.", { word: "etape", number: 2 })).toBe("chauffer.".length);
+  });
+
+  it("ignores a lower-case word, which is not a label", () => {
+    expect(sectionLength("Patient atteint d'un diabète de\ntype 2. Il est suivi.", { word: "type", number: 2 })).toBeNull();
   });
 });
 

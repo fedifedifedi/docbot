@@ -125,6 +125,10 @@ describe("unwrapLines", () => {
     );
   });
 
+  it("still joins a wrapped sentence whose next line starts with a lower-case « word number. »", () => {
+    expect(unwrapLines("Patient atteint d'un diabète de\ntype 2. Il est suivi.")).toBe("Patient atteint d'un diabète de type 2. Il est suivi.");
+  });
+
   it("never joins a numbered label to the line before or after it", () => {
     expect(unwrapLines(CLAIMS)).toBe(
       "Partie 4. Revendications\nRevendication 1.\nProcédé de traitement d'images thermiques. Revendication 2.\n\nProcédé selon la revendication 1, coupé\nPage 6\npar un saut de page.\nRevendication 9. Procédé selon la revendication 8.",
