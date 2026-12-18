@@ -246,3 +246,15 @@ Ce projet est développé avec **Claude Code** (modèle Claude Opus 5.5) comme a
 - Aucun code modifié : documentation seule, la CI suffit.
 
 **Demande humaine** : « régler » le lien mort. Retirer le lien plutôt que redéployer est un choix de l'IA, faute d'accès au compte Railway ; un redéploiement reste possible, il suffira alors de remettre les liens.
+
+### PR 16 — `docs/demo-gif` : GIF de démo dans le README
+
+**Demande humaine** : une vidéo de démo d'1 min 30 maximum pour un cabinet de propriété intellectuelle (Playwright, 1280x720, titre « DocBot : des réponses sourcées, ou un refus », brevet FR3095064A1 montré dans l'admin, quatre questions dont un refus, export MP4, code de l'app inchangé), puis « mettre un GIF dans le git de DocBot ».
+
+**IA**
+- Les quatre questions posées d'abord à l'app locale : réponses conformes à la fiche de démo de l'humain (Cynove SARL et 6 inventeurs ; priorité 9 avril 2019, expiration 9 avril 2039 ; revendication 1 entière ; refus pour les États-Unis).
+- Script Playwright hors dépôt (Chrome du système, connexion admin hors caméra : aucun identifiant à l'écran), vidéo relue image par image : premier essai, le refus final restait caché sous la barre de saisie collante → défilement corrigé.
+- GIF tiré du MP4 : 720 px, 5 images/s, 64 couleurs sans tramage (9 Mo ; 19 à 28 Mo avec tramage, à cause du fond en dégradé). Placé dans le README après « Essayer DocBot », hors des lignes modifiées par la PR #11, pour éviter un conflit.
+- Le README précise que la démo utilise la recherche hybride et le provider `extractive`, qui arrivent avec la PR #11.
+
+**Choix laissés à l'humain** : la PR vise `main` (GIF visible sur la page du dépôt) et n'est pas fusionnée par l'IA. Le MP4 et le script d'enregistrement restent en local (`demo/`, non versionné).

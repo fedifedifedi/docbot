@@ -11,6 +11,14 @@ Le chatbot répond à partir des documents ajoutés dans l'espace admin : sans d
 
 Documents du projet : [SPEC.md](SPEC.md) (besoin reformulé, critères d'acceptation) · [CLAUDE.md](CLAUDE.md) (règles du projet) · [AI_WORKFLOW.md](AI_WORKFLOW.md) (journal du développement assisté par IA).
 
+## Démo en vidéo
+
+Le brevet FR3095064A1 (PDF) est chargé dans l'espace admin, puis quatre questions sont posées au chatbot : trois réponses citent leur source, la dernière (extension aux États-Unis, absente du document) est refusée.
+
+![Démo de DocBot sur le brevet FR3095064A1 : réponses sourcées, puis refus](docs/demo-brevet-FR3095064A1.gif)
+
+Enregistrée en local avec Playwright (1 min 20), en recherche hybride avec le provider `extractive`, qui arrivent avec la PR #11.
+
 ## Fonctionnalités
 
 | Besoin | Où |
