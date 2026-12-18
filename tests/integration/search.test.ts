@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/lib/db";
 import { createDocument, deleteDocument } from "@/lib/documents/service";
-import { searchChunks } from "@/lib/search/search";
+import { fulltextSearch, searchChunks } from "@/lib/search/search";
 import { resetContent } from "./db";
 
 async function addDoc(title: string, content: string) {
@@ -71,6 +71,30 @@ describe("searchChunks (PostgreSQL full-text)", () => {
 
     await deleteDocument(id);
     expect(await searchChunks("tarif historique")).toEqual([]);
+  });
+
+  it("puts first the passage holding a numbered item the question names, not one that only mentions it", async () => {
+    await addDoc("Revendication principale", "Revendication 1.\n\nProcédé de traitement d'images thermiques.");
+    await addDoc(
+      "Revendications dépendantes",
+      "Revendication 2. Procédé selon la revendication 1, la revendication 1 étant citée deux fois.",
+    );
+
+    // Full-text alone prefers the passage that repeats « revendication 1 »…
+    const plain = await fulltextSearch("Que protège la revendication 1 ?");
+    expect(plain[0].documentTitle).toBe("Revendications dépendantes");
+
+    // …the exact label « Revendication 1. » puts the right passage first.
+    const hits = await searchChunks("Que protège la revendication 1 ?");
+    expect(hits.map((h) => h.documentTitle)).toEqual(["Revendication principale", "Revendications dépendantes"]);
+    expect(hits[0].rank).toBeGreaterThan(hits[1].rank);
+    expect((await searchChunks("Que dit la revendication 2 ?"))[0].documentTitle).toBe("Revendications dépendantes");
+
+    // A number nobody labels changes nothing, and a reference alone matches nothing.
+    expect((await searchChunks("Que dit la revendication 7 ?")).map((h) => h.documentTitle)).toEqual(
+      plain.map((h) => h.documentTitle),
+    );
+    expect(await searchChunks("article 3")).toEqual([]);
   });
 
   it("indexes every chunk of a long document with its position", async () => {

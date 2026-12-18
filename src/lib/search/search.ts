@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { expandAbbreviations } from "./abbreviations";
 import { hybridSearch, type SearchMode } from "./hybrid";
+import { bestReferencedChunk, findReferences, promoteReferenced } from "./references";
 import { vectorSearch } from "./semantic";
 import { extractSearchTerms } from "./terms";
 
@@ -68,32 +69,68 @@ export async function fulltextSearch(
   return rows.map((row) => ({ ...row, rank: Number(row.rank) }));
 }
 
+/** Chunks checked for a numbered label, per reference: enough for a long document. */
+const REFERENCE_CANDIDATES = 200;
+
+/**
+ * The chunk holding the text of a numbered item that the question names (« la revendication 1 »),
+ * or null. Candidates are the chunks with the label word (full-text, so accents and plurals are
+ * ignored) and the number; `bestReferencedChunk` then checks for the exact label, at the start of
+ * a line or sentence (« selon la revendication 1 » does not count).
+ */
+export async function referencedChunk(question: string): Promise<SearchHit | null> {
+  for (const ref of findReferences(question)) {
+    const rows = await getDb().$queryRaw<Omit<SearchHit, "rank">[]>`
+      SELECT
+        c.id AS "chunkId",
+        c.document_id AS "documentId",
+        d.title AS "documentTitle",
+        c.index AS "chunkIndex",
+        c.content
+      FROM chunks c
+      JOIN documents d ON d.id = c.document_id
+      WHERE c.tsv @@ plainto_tsquery('docbot_fr', ${ref.word})
+        AND strpos(c.content, ${String(ref.number)}) > 0
+      ORDER BY d.created_at DESC, c.index ASC
+      LIMIT ${REFERENCE_CANDIDATES}
+    `;
+    const best = bestReferencedChunk(rows, ref);
+    if (best) return { ...best, rank: 0 };
+  }
+  return null;
+}
+
 export type SearchConfig = {
   mode: SearchMode;
   /** Add the long form of medical abbreviations to the question before both searches. */
   abbreviations: boolean;
 };
 
-/** Search with an explicit configuration (used by `searchChunks` and by the evaluation). */
+/**
+ * Search with an explicit configuration (used by `searchChunks` and by the evaluation). In both
+ * modes, a chunk holding a numbered item named by the question goes first (see references.ts).
+ */
 export async function searchWithConfig(
   { mode, abbreviations }: SearchConfig,
   rawQuestion: string,
   options: SearchOptions = {},
 ): Promise<SearchHit[]> {
+  const limit = options.limit ?? DEFAULT_SEARCH_LIMIT;
   const question = abbreviations ? expandAbbreviations(rawQuestion) : rawQuestion;
-  if (mode === "fulltext") return fulltextSearch(question, options);
-  return hybridSearch(
-    question,
-    {
-      fulltext: (q, limit) => fulltextSearch(q, { ...options, limit }),
-      vector: (q, limit) => vectorSearch(q, limit),
-    },
-    {
-      limit: options.limit ?? DEFAULT_SEARCH_LIMIT,
-      candidates: HYBRID_CANDIDATES,
-      minSimilarity: getEnv().VECTOR_MIN_SIMILARITY,
-    },
-  );
+  const [hits, referenced] = await Promise.all([
+    mode === "fulltext"
+      ? fulltextSearch(question, options)
+      : hybridSearch(
+          question,
+          {
+            fulltext: (q, candidates) => fulltextSearch(q, { ...options, limit: candidates }),
+            vector: (q, candidates) => vectorSearch(q, candidates),
+          },
+          { limit, candidates: HYBRID_CANDIDATES, minSimilarity: getEnv().VECTOR_MIN_SIMILARITY },
+        ),
+    referencedChunk(rawQuestion),
+  ]);
+  return promoteReferenced(hits, referenced, limit);
 }
 
 /**

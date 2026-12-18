@@ -3,7 +3,9 @@ import type { Embedder } from "@/lib/embeddings/embedder";
 import {
   ExtractiveProvider,
   formatAnswer,
+  formatSection,
   isQuestion,
+  referencedSentences,
   selectSentences,
   sentenceForScoring,
   splitInlineBullets,
@@ -27,11 +29,24 @@ const TAKAYASU = [
   "aortiques.",
 ].join("\n");
 
+/** Claims as extracted from the patent PDF: each label ends a line, sometimes after a page header. */
+const CLAIMS = [
+  "Partie 4. Revendications",
+  "Revendication 1.",
+  "Procédé de traitement d'images thermiques. Revendication 2.",
+  "",
+  "Procédé selon la revendication 1, coupé",
+  "Page 6",
+  "par un saut de page.",
+  "Revendication 9. Procédé selon la revendication 8.",
+].join("\n");
+
 const scored = (text: string, similarity: number, ref = 1, position = 0, block = 0): ScoredSentence => ({
   ref,
   position,
   heading: null,
   block,
+  section: null,
   text,
   similarity,
 });
@@ -39,15 +54,15 @@ const scored = (text: string, similarity: number, ref = 1, position = 0, block =
 describe("splitIntoSentences", () => {
   it("splits sentences and keeps the section heading apart, as context", () => {
     expect(splitIntoSentences(2, GROSSESSE)).toEqual([
-      { ref: 2, position: 0, heading: "Grossesse et examens irradiants", block: 0, text: "Toute patiente est interrogée sur une éventuelle grossesse." },
-      { ref: 2, position: 1, heading: "Grossesse et examens irradiants", block: 0, text: "En cas de doute, un test est proposé." },
+      { ref: 2, position: 0, heading: "Grossesse et examens irradiants", block: 0, section: null, text: "Toute patiente est interrogée sur une éventuelle grossesse." },
+      { ref: 2, position: 1, heading: "Grossesse et examens irradiants", block: 0, section: null, text: "En cas de doute, un test est proposé." },
     ]);
   });
 
   it("works without a heading", () => {
     expect(splitIntoSentences(1, "Une phrase. Une autre !")).toEqual([
-      { ref: 1, position: 0, heading: null, block: 0, text: "Une phrase." },
-      { ref: 1, position: 1, heading: null, block: 0, text: "Une autre !" },
+      { ref: 1, position: 0, heading: null, block: 0, section: null, text: "Une phrase." },
+      { ref: 1, position: 1, heading: null, block: 0, section: null, text: "Une autre !" },
     ]);
   });
 
@@ -108,6 +123,44 @@ describe("unwrapLines", () => {
     expect(unwrapLines("Intro :\n- un\n- deux\n\nSuite\ncoupée.\n| a | b |\n1. item")).toBe(
       "Intro :\n- un\n- deux\n\nSuite coupée.\n| a | b |\n1. item",
     );
+  });
+
+  it("still joins a wrapped sentence whose next line starts with a lower-case « word number. »", () => {
+    expect(unwrapLines("Patient atteint d'un diabète de\ntype 2. Il est suivi.")).toBe("Patient atteint d'un diabète de type 2. Il est suivi.");
+  });
+
+  it("never joins a numbered label to the line before or after it", () => {
+    expect(unwrapLines(CLAIMS)).toBe(
+      "Partie 4. Revendications\nRevendication 1.\nProcédé de traitement d'images thermiques. Revendication 2.\n\nProcédé selon la revendication 1, coupé\nPage 6\npar un saut de page.\nRevendication 9. Procédé selon la revendication 8.",
+    );
+  });
+});
+
+describe("numbered items", () => {
+  it("never quotes a bare label or a page number, and tags each sentence with the item it belongs to", () => {
+    const sentences = splitIntoSentences(1, CLAIMS);
+    expect(sentences.map((s) => [s.section?.label ?? null, s.text])).toEqual([
+      ["Partie 4", "Revendications"],
+      ["Revendication 1", "Procédé de traitement d'images thermiques."],
+      ["Revendication 2", "Procédé selon la revendication 1, coupé"],
+      ["Revendication 2", "par un saut de page."], // the page break does not end the claim
+      ["Revendication 9", "Procédé selon la revendication 8."],
+    ]);
+  });
+
+  it("finds the sentences of the item the question names, not those that mention it", () => {
+    const sentences = splitIntoSentences(1, CLAIMS);
+    expect(referencedSentences("Que protège la revendication 1 ?", sentences).map((s) => s.text)).toEqual([
+      "Procédé de traitement d'images thermiques.",
+    ]);
+    expect(referencedSentences("Que protège la revendication 5 ?", sentences)).toEqual([]);
+    expect(referencedSentences("Que protège le brevet ?", sentences)).toEqual([]);
+  });
+
+  it("quotes a whole item as one list item, its label first", () => {
+    const [, claim1] = splitIntoSentences(1, CLAIMS);
+    expect(formatSection([claim1])).toBe("- Revendication 1 : Procédé de traitement d'images thermiques. [1]");
+    expect(formatSection([])).toBe(NOT_FOUND_ANSWER);
   });
 });
 
@@ -221,6 +274,19 @@ describe("ExtractiveProvider (fake model, no network)", () => {
       await new ExtractiveProvider({ embedder: spy, minSimilarity: 0, abbreviations }).generateAnswer({ question: "Un IDM ?", excerpts });
     }
     expect(queries).toEqual(["Un IDM ?", "Un IDM (infarctus du myocarde) ?"]);
+  });
+
+  it("quotes the whole item a question names, without the model or its threshold", async () => {
+    const noModel: Embedder = { embedQuery: () => Promise.reject(new Error("unused")), embedPassages: () => Promise.reject(new Error("unused")) };
+    const provider = new ExtractiveProvider({ embedder: noModel, minSimilarity: 0.99, abbreviations: false });
+    const claims = [{ ref: 1, documentTitle: "Brevet", content: CLAIMS }];
+    expect(await provider.generateAnswer({ question: "Que contient la revendication n° 9 ?", excerpts: claims })).toBe(
+      "- Revendication 9 : Procédé selon la revendication 8. [1]",
+    );
+    const faq = [{ ref: 1, documentTitle: "Fiches", content: TAKAYASU }];
+    expect(await provider.generateAnswer({ question: "Que dit la question 4 ?", excerpts: faq })).toMatch(
+      /^- Question 4 : Réponse : Dans la maladie de Takayasu.*supra-aortiques\. \[1\]$/,
+    );
   });
 
   it("reports a model failure as an LLMError (clean error message in the chat)", async () => {
