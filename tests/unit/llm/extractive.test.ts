@@ -81,6 +81,16 @@ describe("splitIntoSentences", () => {
   it("handles bullets at the start of a line the same way", () => {
     expect(splitIntoSentences(1, "Intro :\n• un\n• deux").map((s) => s.text)).toEqual(["Intro :", "un", "deux"]);
   });
+
+  it("drops Markdown list markers too, so a quoted list item is not shown « - - item »", () => {
+    expect(splitIntoSentences(1, "Liste :\n- un\n* deux\n+ trois\n\n-4 °C reste du texte").map((s) => s.text)).toEqual([
+      "Liste :",
+      "un",
+      "deux",
+      "trois",
+      "-4 °C reste du texte",
+    ]);
+  });
 });
 
 describe("splitInlineBullets", () => {
@@ -142,16 +152,20 @@ describe("selectSentences", () => {
 });
 
 describe("formatAnswer", () => {
-  it("quotes the sentences with their citation", () => {
+  it("quotes a single sentence as a paragraph, with its citation", () => {
+    expect(formatAnswer([scored("Compte rendu dans l'heure.", 0.9, 1)])).toBe("Compte rendu dans l'heure. [1]");
+  });
+
+  it("quotes several sentences as a list, one quote per item", () => {
     expect(formatAnswer([scored("Compte rendu dans l'heure.", 0.9, 1), scored("Sous 48 heures.", 0.88, 2)])).toBe(
-      "Compte rendu dans l'heure. [1] Sous 48 heures. [2]",
+      "- Compte rendu dans l'heure. [1]\n- Sous 48 heures. [2]",
     );
   });
 
   it("puts the sentences back in document order, whatever their score", () => {
     const second = scored("Puis une IRM peut être programmée.", 0.9, 1, 1);
     const first = scored("Le patient est pris en charge en urgence.", 0.85, 1, 0);
-    expect(formatAnswer([second, first])).toBe("Le patient est pris en charge en urgence. [1] Puis une IRM peut être programmée. [1]");
+    expect(formatAnswer([second, first])).toBe("- Le patient est pris en charge en urgence. [1]\n- Puis une IRM peut être programmée. [1]");
   });
 
   it("is the exact refusal sentence when nothing is selected", () => {

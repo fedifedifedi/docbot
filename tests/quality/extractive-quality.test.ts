@@ -42,10 +42,11 @@ describe("extractive provider, real model — demo questions", () => {
 
   it("Q3 (IDM): two sentences in document order, the second completing the first", async () => {
     const { answer } = await ask("Q3");
-    const sentences = answer.split(/(?<=\[1\])\s+/);
+    // Several quotes are a « - » list, one per line.
+    const sentences = answer.split("\n");
     expect(sentences).toHaveLength(2);
-    expect(sentences[0]).toMatch(/^En cas de suspicion d'infarctus du myocarde.*pris en charge en urgence par l'équipe de cardiologie\. \[1\]$/);
-    expect(sentences[1]).toBe("Une IRM cardiaque peut être programmée secondairement, sur demande du cardiologue. [1]");
+    expect(sentences[0]).toMatch(/^- En cas de suspicion d'infarctus du myocarde.*pris en charge en urgence par l'équipe de cardiologie\. \[1\]$/);
+    expect(sentences[1]).toBe("- Une IRM cardiaque peut être programmée secondairement, sur demande du cardiologue. [1]");
   });
 
   it("refuses when the search put a wrong section first (Q8, Q9) or matched an off-topic word (Q15, Q16)", async () => {

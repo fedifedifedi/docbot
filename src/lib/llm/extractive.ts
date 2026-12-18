@@ -64,8 +64,9 @@ export function splitIntoSentences(ref: number, content: string): Sentence[] {
   let block = 0;
   return splitInlineBullets(unwrapLines(body))
     .split(/(?<=[.!?])\s+|\n+/)
-    // The bullet itself is not part of the quote.
-    .map((text) => text.trim().replace(/^•\s*/, ""))
+    // The bullet itself (« • », or « - » / « * » / « + » in Markdown) is not part of the quote:
+    // the answer puts its own list markers back.
+    .map((text) => text.trim().replace(/^(?:•\s*|[-*+]\s+)/, ""))
     .filter(Boolean)
     .map((text, position) => {
       if (position > 0 && isQuestion({ text })) block++;
@@ -97,14 +98,15 @@ export function selectSentences(scored: ScoredSentence[], minSimilarity: number,
 
 /**
  * Quoted sentences with their citation, e.g. « Les examens… dans l'heure. [1] », put back in
- * document order so the answer reads like the protocol (selection is by similarity).
+ * document order so the answer reads like the protocol (selection is by similarity). One
+ * sentence is a paragraph; several are a « - » list, one quote per item, easier to read.
  */
 export function formatAnswer(selected: Sentence[]): string {
   if (selected.length === 0) return NOT_FOUND_ANSWER;
-  return [...selected]
+  const quotes = [...selected]
     .sort((a, b) => a.ref - b.ref || a.position - b.position)
-    .map((s) => `${s.text} [${s.ref}]`)
-    .join(" ");
+    .map((s) => `${s.text} [${s.ref}]`);
+  return quotes.length === 1 ? quotes[0] : quotes.map((quote) => `- ${quote}`).join("\n");
 }
 
 export type ExtractiveOptions = {
