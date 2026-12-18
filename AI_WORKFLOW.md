@@ -280,3 +280,19 @@ Ce projet est développé avec **Claude Code** (modèle Claude Opus 5.5) comme a
 - Chat local : déposant et inventeurs cités exactement ; date de priorité citée (avec la délivrance) au lieu du bloc entier.
 - Limites mesurées et dites, non corrigées : aucun seuil ne sépare bonnes et mauvaises citations sur ce brevet (l'en-tête du PDF répond à « étendu aux États-Unis ? » à 0,844, au-dessus des bonnes réponses à 0,837–0,840) ; « revendication 1 » ramène la revendication 2 (« selon la revendication 1… »), le modèle ne distingue pas les numéros ; l'expiration (0,822) reste sous le seuil. Seul un vrai LLM répondrait « le document ne le dit pas » sur ces cas.
 - lint, typecheck, unitaires (194) et build passent. `test:search-quality` : 3 échecs, identiques sans le correctif (vérifié en le retirant) : le brevet présent dans la base concurrence le document de démo ; le document de démo ne contient aucune « • », ses réponses ne changent pas. Document de démo rechargé par ces tests retiré ensuite de la base de l'humain.
+
+### PR 14 — `feat/structured-answers` : réponses structurées
+
+**Demande humaine** : « je veux que les réponses soient bien structurées » (les phrases citées s'affichaient à la suite, sur une ligne).
+
+**Décision humaine** : entre « une phrase par ligne » et « liste à puces avec intitulés en gras » (maquettes proposées par l'IA), la liste à puces.
+
+**IA**
+- Provider `extractive` : une phrase citée reste un paragraphe ; plusieurs deviennent une liste `- …`, une citation par élément, toujours dans l'ordre du document.
+- Affichage : `splitBlocks()` (pure, testée) découpe une réponse en paragraphes et listes (lignes `-` ou `•` consécutives) ; `splitLabel()` met en gras un intitulé court en tête d'élément (« Inventeurs : »), limité à 40 caractères sans virgule ni ponctuation de phrase, pour ne pas couper une longue phrase qui contient « : ». Même composant pour le chat et l'historique admin ; une réponse `anthropic` en liste s'affichera aussi.
+- Pas de Markdown complet (pas de bibliothèque ajoutée) : seuls les paragraphes et les listes sont interprétés.
+
+**Vérification du résultat**
+- Capture du chat local (Edge piloté par Playwright) : déposant / inventeurs et dates en liste, intitulés en gras, badges de citation conservés.
+- Limite rendue plus visible, non corrigée : pour « revendication 1 », un élément de la liste ne contient que « Revendication 2. ». Les anciennes réponses enregistrées restent en paragraphe.
+- lint, typecheck, unitaires (203) et build passent ; test de qualité « IDM en 2 phrases » adapté au format liste.

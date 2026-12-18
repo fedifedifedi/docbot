@@ -97,14 +97,15 @@ export function selectSentences(scored: ScoredSentence[], minSimilarity: number,
 
 /**
  * Quoted sentences with their citation, e.g. « Les examens… dans l'heure. [1] », put back in
- * document order so the answer reads like the protocol (selection is by similarity).
+ * document order so the answer reads like the protocol (selection is by similarity). One
+ * sentence is a paragraph; several are a « - » list, one quote per item, easier to read.
  */
 export function formatAnswer(selected: Sentence[]): string {
   if (selected.length === 0) return NOT_FOUND_ANSWER;
-  return [...selected]
+  const quotes = [...selected]
     .sort((a, b) => a.ref - b.ref || a.position - b.position)
-    .map((s) => `${s.text} [${s.ref}]`)
-    .join(" ");
+    .map((s) => `${s.text} [${s.ref}]`);
+  return quotes.length === 1 ? quotes[0] : quotes.map((quote) => `- ${quote}`).join("\n");
 }
 
 export type ExtractiveOptions = {
