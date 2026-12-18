@@ -115,7 +115,7 @@ Sur le protocole fictif [fixtures/demo/protocole-imagerie.md](fixtures/demo/prot
 
 Le provider `mock` choisit ses phrases par **mots communs** avec la question : il refuse donc les questions que la recherche hybride vient de résoudre grâce au sens (« IDM », « femme enceinte », « peur d'être enfermé » : 0 à 1 mot commun avec le bon passage). Le provider [`extractive`](src/lib/llm/extractive.ts) garde le même principe — **ne rien écrire qui ne soit dans la documentation** — mais choisit les phrases **par le sens**, avec le même modèle local, gratuit et hors ligne :
 
-1. il découpe le **1er passage** retourné par la recherche en phrases, chacune notée avec le titre de sa section (« IRM et stimulateur cardiaque. Un dispositif… ») pour garder son contexte ;
+1. il découpe le **1er passage** retourné par la recherche en phrases (les lignes coupées par la mise en page d'un PDF sont recollées, et chaque élément d'une liste à puces « • » que le PDF a aplatie sur une seule ligne devient une phrase à part), chacune notée avec le titre de sa section (« IRM et stimulateur cardiaque. Un dispositif… ») pour garder son contexte ;
 2. il compare chaque phrase à la question (dictionnaire d'abréviations appliqué si activé) ;
 3. il cite au plus **2 phrases** au-dessus de `EXTRACTIVE_MIN_SIMILARITY`, **remises dans l'ordre du document**, avec `[1]` ; sinon, phrase de refus exacte.
 

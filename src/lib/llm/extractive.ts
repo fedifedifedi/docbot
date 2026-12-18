@@ -45,6 +45,15 @@ export function unwrapLines(text: string): string {
   }, "");
 }
 
+/**
+ * Puts each « • » item on its own line: PDF text often flattens a bulleted list into one line
+ * (« Déposant : Cynove • Inventeurs : … • Date de dépôt : … »), which would otherwise be scored
+ * and quoted as a single sentence. Only « • »: a hyphen or a star inside a line is ordinary text.
+ */
+export function splitInlineBullets(text: string): string {
+  return text.replace(/[^\S\n]+•[^\S\n]+/g, "\n• ");
+}
+
 /** Sentences of an excerpt; Markdown headings are kept apart, as context for the scoring. */
 export function splitIntoSentences(ref: number, content: string): Sentence[] {
   const heading = content.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim() ?? null;
@@ -53,9 +62,10 @@ export function splitIntoSentences(ref: number, content: string): Sentence[] {
     .map((line) => (/^#{1,6}\s/.test(line) ? "" : line))
     .join("\n");
   let block = 0;
-  return unwrapLines(body)
+  return splitInlineBullets(unwrapLines(body))
     .split(/(?<=[.!?])\s+|\n+/)
-    .map((text) => text.trim())
+    // The bullet itself is not part of the quote.
+    .map((text) => text.trim().replace(/^•\s*/, ""))
     .filter(Boolean)
     .map((text, position) => {
       if (position > 0 && isQuestion({ text })) block++;

@@ -6,6 +6,7 @@ import {
   isQuestion,
   selectSentences,
   sentenceForScoring,
+  splitInlineBullets,
   splitIntoSentences,
   unwrapLines,
   type ScoredSentence,
@@ -62,6 +63,33 @@ describe("splitIntoSentences", () => {
       "Réponse : Dans la maladie de Takayasu, l'angioscanner thoracique montre à la phase inflammatoire un épaississement circonférentiel de la paroi de l'aorte.",
       "Il montre les sténoses des troncs supra-aortiques.",
     ]);
+  });
+
+  it("splits a bulleted list that a PDF flattened into one line, without the bullets", () => {
+    const content = [
+      "Données bibliographiques • Déposant et titulaire actuel : Cynove SARL • Inventeurs : Jacques Lewiner,",
+      "Sylvain Javelot • Date de priorité : 9 avril 2019 (priorité FR1903799A)",
+    ].join("\n");
+    expect(splitIntoSentences(1, content).map((s) => s.text)).toEqual([
+      "Données bibliographiques",
+      "Déposant et titulaire actuel : Cynove SARL",
+      "Inventeurs : Jacques Lewiner, Sylvain Javelot",
+      "Date de priorité : 9 avril 2019 (priorité FR1903799A)",
+    ]);
+  });
+
+  it("handles bullets at the start of a line the same way", () => {
+    expect(splitIntoSentences(1, "Intro :\n• un\n• deux").map((s) => s.text)).toEqual(["Intro :", "un", "deux"]);
+  });
+});
+
+describe("splitInlineBullets", () => {
+  it("only breaks at « • » surrounded by spaces, never at hyphens or stars", () => {
+    expect(splitInlineBullets("a • b - c * d •e")).toBe("a\n• b - c * d •e");
+  });
+
+  it("leaves a bullet that already starts a line alone", () => {
+    expect(splitInlineBullets("a\n• b")).toBe("a\n• b");
   });
 });
 
