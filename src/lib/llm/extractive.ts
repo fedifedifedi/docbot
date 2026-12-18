@@ -64,8 +64,9 @@ export function splitIntoSentences(ref: number, content: string): Sentence[] {
   let block = 0;
   return splitInlineBullets(unwrapLines(body))
     .split(/(?<=[.!?])\s+|\n+/)
-    // The bullet itself is not part of the quote.
-    .map((text) => text.trim().replace(/^•\s*/, ""))
+    // The bullet itself (« • », or « - » / « * » / « + » in Markdown) is not part of the quote:
+    // the answer puts its own list markers back.
+    .map((text) => text.trim().replace(/^(?:•\s*|[-*+]\s+)/, ""))
     .filter(Boolean)
     .map((text, position) => {
       if (position > 0 && isQuestion({ text })) block++;

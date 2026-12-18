@@ -81,6 +81,16 @@ describe("splitIntoSentences", () => {
   it("handles bullets at the start of a line the same way", () => {
     expect(splitIntoSentences(1, "Intro :\n• un\n• deux").map((s) => s.text)).toEqual(["Intro :", "un", "deux"]);
   });
+
+  it("drops Markdown list markers too, so a quoted list item is not shown « - - item »", () => {
+    expect(splitIntoSentences(1, "Liste :\n- un\n* deux\n+ trois\n\n-4 °C reste du texte").map((s) => s.text)).toEqual([
+      "Liste :",
+      "un",
+      "deux",
+      "trois",
+      "-4 °C reste du texte",
+    ]);
+  });
 });
 
 describe("splitInlineBullets", () => {

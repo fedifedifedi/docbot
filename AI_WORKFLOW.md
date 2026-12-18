@@ -291,8 +291,9 @@ Ce projet est développé avec **Claude Code** (modèle Claude Opus 5.5) comme a
 - Provider `extractive` : une phrase citée reste un paragraphe ; plusieurs deviennent une liste `- …`, une citation par élément, toujours dans l'ordre du document.
 - Affichage : `splitBlocks()` (pure, testée) découpe une réponse en paragraphes et listes (lignes `-` ou `•` consécutives) ; `splitLabel()` met en gras un intitulé court en tête d'élément (« Inventeurs : »), limité à 40 caractères sans virgule ni ponctuation de phrase, pour ne pas couper une longue phrase qui contient « : ». Même composant pour le chat et l'historique admin ; une réponse `anthropic` en liste s'affichera aussi.
 - Pas de Markdown complet (pas de bibliothèque ajoutée) : seuls les paragraphes et les listes sont interprétés.
+- Point mineur relevé à la relecture de la PR 13, corrigé ici car c'est le format liste qui le rend visible : les puces Markdown (`-`, `*`, `+`) sont retirées des citations comme `•`, sinon un élément de liste cité s'afficherait « - - élément ».
 
 **Vérification du résultat**
 - Capture du chat local (Edge piloté par Playwright) : déposant / inventeurs et dates en liste, intitulés en gras, badges de citation conservés.
 - Limite rendue plus visible, non corrigée : pour « revendication 1 », un élément de la liste ne contient que « Revendication 2. ». Les anciennes réponses enregistrées restent en paragraphe.
-- lint, typecheck, unitaires (203) et build passent ; test de qualité « IDM en 2 phrases » adapté au format liste.
+- lint, typecheck, unitaires (204) et build passent ; test de qualité « IDM en 2 phrases » adapté au format liste.
