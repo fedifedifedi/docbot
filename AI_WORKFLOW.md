@@ -297,3 +297,20 @@ Ce projet est développé avec **Claude Code** (modèle Claude Opus 5.5) comme a
 - Capture du chat local (Edge piloté par Playwright) : déposant / inventeurs et dates en liste, intitulés en gras, badges de citation conservés.
 - Limite rendue plus visible, non corrigée : pour « revendication 1 », un élément de la liste ne contient que « Revendication 2. ». Les anciennes réponses enregistrées restent en paragraphe.
 - lint, typecheck, unitaires (204) et build passent ; test de qualité « IDM en 2 phrases » adapté au format liste.
+
+### PR 15 — `feat/numbered-references` : éléments numérotés (« la revendication 1 »)
+
+**Demande humaine** : « je veux que les réponses soient bien structurées et que la question 1 s'affiche » (la revendication 1 : le bot citait la revendication 2), avec permission de faire le travail nécessaire, PR et merge compris.
+
+**IA**
+- Cause trouvée en lisant les passages du brevet : le PDF met chaque intitulé à la fin de la ligne précédente (« …thermiques. Revendication 2.\n\nProcédé selon la revendication 1… »). La recherche (plein texte comme sens) classait premier le passage qui contient deux fois « revendication 1 », c'est-à-dire la revendication 2 ; « Revendication 2. » était ensuite cité comme une phrase.
+- `references.ts` (pur) : références numérotées d'une question (« revendication n° 9 », pluriel et accents ignorés ; « 1er », « 48h » exclus) ; intitulé reconnu seulement en début de ligne ou de phrase et suivi de « . » ou « : » (« Version 2.5 », « Délai 48 heures », « selon la revendication 1 » ne le sont pas) ; choix du passage qui contient le plus de texte après l'intitulé (pas celui qui finit par l'intitulé).
+- Recherche : requête paramétrée (mot via `plainto_tsquery`, numéro via `strpos`), vérification exacte en JS, passage mis en tête dans les deux modes, en parallèle de la recherche habituelle. Aucun intitulé trouvé → résultats inchangés.
+- Provider `extractive` : un intitulé seul n'est jamais cité et rattache les phrases suivantes à son élément ; une question qui nomme un élément du 1er passage reçoit l'élément entier (6 phrases max), intitulé en gras, sans seuil (l'intitulé exact est une preuve plus forte qu'un score). Le recollage des lignes PDF ne colle plus un intitulé à la ligne voisine (cas réel : « …Page 6\nRevendication 9. Procédé… »).
+- Défaut trouvé par ses propres tests et corrigé : « Page 6 » était lu comme un intitulé et aurait coupé un élément à cheval sur deux pages ; un numéro de page n'est plus jamais cité mais ne change pas d'élément.
+
+**Vérification du résultat**
+- Chaîne complète dans un processus neuf, puis capture du build de production (port 3001, arrêté ensuite) : revendications 1, 2, 3, 9 (avec « n° »), 10, 11, 12 citées exactement, intitulé en gras ; « revendication 99 » refusée ; déposant / inventeurs inchangés.
+- Le serveur de dev de l'humain gardait l'ancien provider en mémoire (instance mise en cache) : la revendication 9 y restait refusée ; à redémarrer.
+- Limite non corrigée : une référence absente du document (« l'article 3 » dans un brevet) repasse par la recherche par le sens, qui peut citer une phrase voisine (comportement d'avant).
+- lint, typecheck, unitaires (222) et build passent ; test d'intégration ajouté (PostgreSQL réel) laissé à la CI, les tests d'intégration vidant la base locale ; `test:search-quality` : les 3 mêmes échecs qu'avant (brevet en base), document de démo retiré ensuite.
